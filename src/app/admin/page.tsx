@@ -92,8 +92,8 @@ export default function AdminPage() {
             </svg>
           </div>
           <div>
-            <span className="font-bold text-lg text-slate-800 dark:text-slate-100 tracking-tight">Adani</span>
-            <span className="text-xs text-slate-400 dark:text-slate-500 block -mt-1 font-medium">HR Suite</span>
+            <span className="font-bold text-lg text-slate-800 dark:text-slate-100 tracking-tight">HR Assistant</span>
+            <span className="text-xs text-slate-400 dark:text-slate-500 block -mt-1 font-medium">Admin</span>
           </div>
         </div>
 
