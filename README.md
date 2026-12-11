@@ -63,7 +63,9 @@ ADMIN_PASSWORD=a_long_random_password
 npm install
 npm run dev
 ```
-Open **[http://localhost:3000](http://localhost:3000)** for the Employee Chat Portal, and **[http://localhost:3000/admin](http://localhost:3000/admin)** for the Admin Panel.
+Open **[http://localhost:3000](http://localhost:3000)** for the Employee Chat Portal, and **[http://localhost:3000/admin](http://localhost:3000/admin)** for the Admin Panel (it redirects to a login page; use `ADMIN_PASSWORD`).
+
+> If every page returns 404 locally, a stray `package-lock.json` in a parent folder is confusing Turbopack. Run `npx next dev --webpack` instead, or delete the stray lockfile.
 
 ### Run the tests
 ```bash
@@ -71,21 +73,36 @@ npm test
 ```
 The tests (in `tests/`) use fake Pinecone, Gemini, Groq and Blob clients, so they need no API keys and never touch real data.
 
+### Run the retrieval evaluation
+```bash
+npm run eval
+```
+Runs 43 questions (`eval/questions.json`: 32 answerable, 11 that the documents do not cover) against the real Pinecone index and prints the rank and score of the right chunk, plus a sweep of score thresholds. It is read-only, but it needs the real API keys in `.env.local`. Re-run it after changing the embedding model, chunking or the 0.55 threshold.
+
 ---
 
 ## 📄 API Reference Summary
 
-### `POST /api/upload`
-- **Request**: `multipart/form-data` containing `file`
+Admin endpoints need the admin session cookie set by `POST /api/admin/login`; without it they return `401`.
+
+### `POST /api/admin/login`
+- **Request**: `{ password: string }`
+- **Response**: `{ success: true }` and sets an httpOnly session cookie (8 hours). `401` for a wrong password, `500` if `ADMIN_PASSWORD` is not set.
+
+### `POST /api/upload` (admin)
+- **Request**: `multipart/form-data` containing `file` (re-uploading a file replaces its old chunks)
 - **Response**: `{ success: true, filename: string, chunkCount: number }`
 
-### `DELETE /api/upload?filename=...`
+### `DELETE /api/upload?filename=...` (admin)
 - **Request**: Query parameter `filename`
 - **Response**: `{ success: true, message: string }`
 
 ### `POST /api/chat`
 - **Request**: `{ question: string, history?: ChatMessage[] }` (the last few messages are used to turn follow-up questions into standalone questions before searching)
 - **Response**: `{ answer: string, sources: Source[] }`
+
+### `GET /api/documents` (admin)
+- **Response**: `{ documents: { filename, chunkCount, uploadedAt }[] }`, newest first. Read from Vercel Blob and Pinecone, so the list is the same on every device.
 
 ### `GET /api/document?filename=...`
 - **Request**: Query parameter `filename`
