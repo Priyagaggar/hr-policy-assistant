@@ -11,16 +11,25 @@ export default function AdminPage() {
   const [deletingFilename, setDeletingFilename] = useState<string | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
 
-  // Load documents from localStorage on mount
+  // Load the document list from the server on mount, so it is the same on every browser
   useEffect(() => {
-    const stored = localStorage.getItem('indexed_documents');
-    if (stored) {
+    const loadDocuments = async () => {
       try {
-        setDocuments(JSON.parse(stored));
+        const response = await fetch('/api/documents');
+        if (response.status === 401) {
+          window.location.href = '/admin/login';
+          return;
+        }
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || 'Failed to load documents.');
+        }
+        setDocuments(data.documents);
       } catch (e) {
-        console.error('Failed to parse indexed_documents from localStorage:', e);
+        console.error('Failed to load documents:', e);
       }
-    }
+    };
+    loadDocuments();
   }, []);
 
   // Sync Theme State
@@ -43,12 +52,7 @@ export default function AdminPage() {
   };
 
   const handleUploadSuccess = (newDoc: UploadedDocument) => {
-    setDocuments((prev) => {
-      const filtered = prev.filter(d => d.filename !== newDoc.filename);
-      const updated = [newDoc, ...filtered];
-      localStorage.setItem('indexed_documents', JSON.stringify(updated));
-      return updated;
-    });
+    setDocuments((prev) => [newDoc, ...prev.filter(d => d.filename !== newDoc.filename)]);
   };
 
   const handleDelete = async (filename: string) => {
@@ -69,11 +73,7 @@ export default function AdminPage() {
         throw new Error(data.error || 'Failed to delete document.');
       }
 
-      setDocuments((prev) => {
-        const updated = prev.filter(d => d.filename !== filename);
-        localStorage.setItem('indexed_documents', JSON.stringify(updated));
-        return updated;
-      });
+      setDocuments((prev) => prev.filter(d => d.filename !== filename));
     } catch (err: any) {
       alert(err.message || 'An error occurred during deletion.');
     } finally {

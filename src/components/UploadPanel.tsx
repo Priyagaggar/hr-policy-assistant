@@ -3,6 +3,9 @@
 import React, { useState, useRef, DragEvent, ChangeEvent } from 'react';
 import { UploadedDocument } from '../types';
 
+// Vercel rejects request bodies over 4.5 MB, so larger files can't be uploaded through the server.
+const MAX_FILE_SIZE = 4 * 1024 * 1024;
+
 interface UploadPanelProps {
   onUploadSuccess: (doc: UploadedDocument) => void;
 }
@@ -33,22 +36,30 @@ export default function UploadPanel({ onUploadSuccess }: UploadPanelProps) {
   const validateAndAddFiles = (selectedFiles: File[]) => {
     const validFiles: File[] = [];
     const invalidFiles: string[] = [];
+    const oversizedFiles: string[] = [];
 
     for (const f of selectedFiles) {
       const nameLower = f.name.toLowerCase();
       const isValidType = nameLower.endsWith('.pdf') || nameLower.endsWith('.docx');
-      if (isValidType) {
-        if (!files.some(existing => existing.name === f.name)) {
-          validFiles.push(f);
-        }
-      } else {
+      if (!isValidType) {
         invalidFiles.push(f.name);
+      } else if (f.size > MAX_FILE_SIZE) {
+        oversizedFiles.push(f.name);
+      } else if (!files.some(existing => existing.name === f.name)) {
+        validFiles.push(f);
       }
     }
 
-    if (invalidFiles.length > 0) {
+    if (invalidFiles.length > 0 || oversizedFiles.length > 0) {
+      const problems: string[] = [];
+      if (invalidFiles.length > 0) {
+        problems.push(`Unsupported file type(s): ${invalidFiles.join(', ')}. Only PDF and DOCX files are allowed.`);
+      }
+      if (oversizedFiles.length > 0) {
+        problems.push(`Too large (max 4 MB each): ${oversizedFiles.join(', ')}.`);
+      }
       setStatus('error');
-      setMessage(`Unsupported file type(s): ${invalidFiles.join(', ')}. Only PDF and DOCX files are allowed.`);
+      setMessage(problems.join('\n'));
     } else {
       setStatus('idle');
       setMessage('');
@@ -207,7 +218,7 @@ export default function UploadPanel({ onUploadSuccess }: UploadPanelProps) {
             <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
               Drag and drop your files here, or <span className="text-blue-600 dark:text-blue-400 font-semibold hover:underline">browse</span>
             </p>
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">PDF and DOCX documents up to 10MB each. Select multiple files at once.</p>
+            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">PDF and DOCX documents up to 4 MB each. Select multiple files at once.</p>
           </div>
         </div>
       </div>

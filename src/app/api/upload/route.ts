@@ -4,8 +4,16 @@ import { extractAndChunk } from '@/lib/pdf-parser';
 import { extractAndChunkDocx } from '@/lib/docx-parser';
 import { embedBatch } from '@/lib/embeddings';
 import { getPineconeIndex } from '@/lib/pinecone';
+import { isAdmin } from '@/lib/admin-auth';
+
+// Parsing, embedding and indexing a large document can take a while.
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
+  if (!(await isAdmin(req))) {
+    return NextResponse.json({ error: 'Unauthorized. Please log in again.' }, { status: 401 });
+  }
+
   try {
     const formData = await req.formData();
     const file = formData.get('file') as File | null;
@@ -67,8 +75,11 @@ export async function POST(req: NextRequest) {
       },
     }));
 
-    // 5. Upsert into Pinecone in batches of 100
+    // 5. Remove any chunks from a previous upload of this file (a re-upload may have fewer chunks,
+    //    and leftover ones would keep answering with old text), then upsert in batches of 100.
+    //    Done after embedding succeeded so a failed embedding never wipes the existing version.
     const indexInstance = getPineconeIndex();
+    await indexInstance.deleteMany({ filter: { filename: { $eq: filename } } });
     const batchSize = 100;
     for (let i = 0; i < vectors.length; i += batchSize) {
       const batch = vectors.slice(i, i + batchSize);
@@ -83,6 +94,10 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  if (!(await isAdmin(req))) {
+    return NextResponse.json({ error: 'Unauthorized. Please log in again.' }, { status: 401 });
+  }
+
   try {
     const { searchParams } = new URL(req.url);
     const filename = searchParams.get('filename');

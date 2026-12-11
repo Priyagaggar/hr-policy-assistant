@@ -27,12 +27,30 @@ export async function embedText(
   return values;
 }
 
+// Texts are sent to Gemini in groups instead of one request per chunk, which is far faster
+// and uses far fewer requests against the rate limit.
+const EMBED_BATCH_SIZE = 50;
+
 export async function embedBatch(texts: string[]): Promise<number[][]> {
   const embeddings: number[][] = [];
-  for (const text of texts) {
-    const embedding = await embedText(text, TASK_RETRIEVAL_DOCUMENT as EmbedTaskType);
-    embeddings.push(embedding);
-    await new Promise((resolve) => setTimeout(resolve, 500));
+
+  for (let i = 0; i < texts.length; i += EMBED_BATCH_SIZE) {
+    const group = texts.slice(i, i + EMBED_BATCH_SIZE);
+    const result = await ai.models.embedContent({
+      model: EMBEDDING_MODEL,
+      contents: group,
+      config: {
+        taskType: TASK_RETRIEVAL_DOCUMENT,
+        outputDimensionality: 768,
+      },
+    });
+
+    const values = result.embeddings?.map((e) => e.values);
+    if (!values || values.length !== group.length || values.some((v) => !v || v.length === 0)) {
+      throw new Error('Failed to generate embeddings from Gemini API');
+    }
+    embeddings.push(...(values as number[][]));
   }
+
   return embeddings;
 }
