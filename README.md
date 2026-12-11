@@ -115,3 +115,15 @@ Admin endpoints need the admin session cookie set by `POST /api/admin/login`; wi
 - **Pinecone dimension mismatch**: Ensure your Pinecone index is configured with **768 dimensions** (the code requests 768-dim vectors from `gemini-embedding-001`).
 - **Rate Limit (429 errors)**: Files are uploaded one at a time from the Admin UI, and chunks are embedded in batches, to stay within API limits.
 - **File size**: Vercel rejects request bodies over 4.5 MB, so the Admin UI accepts files up to 4 MB. Upload processing is allowed up to 60 seconds (`maxDuration`).
+
+---
+
+## 🔮 Future Improvements
+
+Known limits, and what I would build next:
+
+- **Rate limiting on `/api/chat`**: the endpoint is public and each question uses Gemini and Groq quota. Add a per-IP limit (for example 10 questions per minute) with a small store such as Upstash Redis.
+- **Uploads over 4 MB**: Vercel rejects request bodies over 4.5 MB. Upload straight from the browser to Vercel Blob, then process the file from there.
+- **DOCX page numbers and better chunking**: DOCX has no fixed pages, and chunks are a simple ~500-character split. Split by headings or sections instead.
+- **Employee login and per-role access**: today only the admin panel is protected; any visitor can chat.
+- **CI**: run the unit tests on every push with GitHub Actions.
